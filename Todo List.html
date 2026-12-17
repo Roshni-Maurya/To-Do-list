@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Todo List</title>
+<meta name="claude:search" content="A simple todo list app. Add tasks, tick them off, edit or delete them, and filter by all, active or done. Tasks are remembered in the browser. Clean blue-grey look with light and dark modes. Similar to a to-do or checklist app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EAF0F6; --surface:#FFFFFF; --ink:#14213D; --muted:#6B778C;
+  --line:#D5DEE9; --accent:#2F5BEA; --accent-ink:#FFFFFF; --danger:#C23B3B;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1522; --surface:#172033; --ink:#E8EDF5; --muted:#8D9AB2;
+    --line:#26324A; --accent:#7C9CFF; --accent-ink:#0E1522; --danger:#FF8A8A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1522; --surface:#172033; --ink:#E8EDF5; --muted:#8D9AB2;
+  --line:#26324A; --accent:#7C9CFF; --accent-ink:#0E1522; --danger:#FF8A8A;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:17px; line-height:1.45; min-height:100vh;
+}
+main{max-width:560px; margin:0 auto; padding:40px 20px 64px}
+h1{font-size:2.4rem; font-weight:800; letter-spacing:-.03em; margin:0 0 4px}
+.date{color:var(--muted); margin:0 0 20px}
+.progress{height:6px; background:var(--line); border-radius:3px; overflow:hidden}
+.progress>span{display:block; height:100%; width:0; background:var(--accent); transition:width .3s ease}
+.count{color:var(--muted); font-size:.92rem; margin:8px 0 24px}
+.add{display:flex; gap:8px; margin-bottom:20px}
+input[type=text]{
+  font:inherit; color:var(--ink); background:var(--surface);
+  border:1.5px solid var(--line); border-radius:10px; padding:12px 14px; min-width:0;
+}
+.add input{flex:1}
+input[type=text]:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent)}
+button{
+  font:inherit; cursor:pointer; border-radius:10px; border:1.5px solid transparent;
+  background:none; color:var(--ink);
+}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.primary{background:var(--accent); color:var(--accent-ink); font-weight:600; padding:0 20px}
+.filters{display:flex; gap:6px; margin-bottom:12px}
+.filters button{padding:6px 14px; color:var(--muted); font-size:.92rem}
+.filters button[aria-pressed=true]{background:var(--surface); color:var(--ink); border-color:var(--line); font-weight:600}
+ul{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+li{
+  display:flex; align-items:center; gap:12px; background:var(--surface);
+  border:1.5px solid var(--line); border-radius:12px; padding:10px 12px;
+}
+.check{
+  width:26px; height:26px; flex:none; border-radius:8px; border:2px solid var(--muted);
+  display:grid; place-items:center; padding:0; color:transparent; font-size:15px; font-weight:800;
+  transition:background .15s, border-color .15s;
+}
+li.done .check{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.text{flex:1; min-width:0; overflow-wrap:anywhere; position:relative; cursor:text}
+.text span{
+  background:linear-gradient(currentColor,currentColor) 0 55%/0 2px no-repeat;
+  transition:background-size .3s ease, color .3s ease;
+}
+li.done .text span{background-size:100% 2px; color:var(--muted)}
+li input[type=text]{flex:1; padding:6px 10px}
+.icon{padding:4px 8px; color:var(--muted); font-size:.88rem}
+.icon:hover{color:var(--ink)}
+.icon.del:hover{color:var(--danger)}
+.empty{text-align:center; color:var(--muted); padding:36px 12px}
+.foot{display:flex; justify-content:flex-end; margin-top:16px}
+.foot button{color:var(--muted); font-size:.92rem; padding:6px 10px}
+.foot button:hover{color:var(--danger)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>My tasks</h1>
+  <p class="date" id="date"></p>
+  <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+  <p class="count" id="count" aria-live="polite"></p>
+
+  <div class="add">
+    <input type="text" id="new" placeholder="What needs doing?" maxlength="200" aria-label="New task" autocomplete="off">
+    <button class="primary" id="addBtn">Add task</button>
+  </div>
+
+  <div class="filters" role="group" aria-label="Filter tasks">
+    <button data-f="all" aria-pressed="true">All</button>
+    <button data-f="active" aria-pressed="false">Active</button>
+    <button data-f="done" aria-pressed="false">Done</button>
+  </div>
+
+  <ul id="list"></ul>
+  <div class="foot"><button id="clear" hidden>Clear completed</button></div>
+</main>
+
+<script>
+(function(){
+  var KEY = "todo-list-v1";
+  var tasks = [], filter = "all", editingId = null;
+
+  try { var saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved)) tasks = saved; } catch(e){}
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch(e){} }
+
+  var $ = function(id){ return document.getElementById(id); };
+  var list = $("list"), input = $("new");
+
+  $("date").textContent = new Date().toLocaleDateString(undefined, {weekday:"long", day:"numeric", month:"long"});
+
+  function add(){
+    var t = input.value.trim();
+    if (!t) { input.focus(); return; }
+    tasks.unshift({id: Date.now() + Math.random(), text: t, done: false});
+    input.value = ""; input.focus();
+    save(); render();
+  }
+
+  function render(){
+    var done = tasks.filter(function(t){ return t.done; }).length;
+    $("bar").style.width = tasks.length ? (done / tasks.length * 100) + "%" : "0";
+    $("count").textContent = tasks.length ? done + " of " + tasks.length + " done" : "No tasks yet";
+    $("clear").hidden = done === 0;
+
+    document.querySelectorAll(".filters button").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.dataset.f === filter));
+    });
+
+    var shown = tasks.filter(function(t){
+      return filter === "all" || (filter === "done" ? t.done : !t.done);
+    });
+
+    list.textContent = "";
+    if (!shown.length) {
+      var e = document.createElement("li");
+      e.className = "empty"; e.style.display = "block"; e.style.border = "0"; e.style.background = "none";
+      e.textContent = tasks.length ? "Nothing in this view." : "Type a task above and press Enter to add it.";
+      list.appendChild(e); return;
+    }
+
+    shown.forEach(function(t){
+      var li = document.createElement("li");
+      if (t.done) li.className = "done";
+
+      var chk = document.createElement("button");
+      chk.className = "check"; chk.textContent = "\u2713";
+      chk.setAttribute("role", "checkbox");
+      chk.setAttribute("aria-checked", String(t.done));
+      chk.setAttribute("aria-label", "Mark \u201C" + t.text + "\u201D as " + (t.done ? "not done" : "done"));
+      chk.onclick = function(){ t.done = !t.done; save(); render(); };
+      li.appendChild(chk);
+
+      if (editingId === t.id) {
+        var ed = document.createElement("input");
+        ed.type = "text"; ed.value = t.text; ed.maxLength = 200; ed.setAttribute("aria-label", "Edit task");
+        var finish = function(commit){
+          if (commit && ed.value.trim()) t.text = ed.value.trim();
+          editingId = null; save(); render();
+        };
+        ed.onkeydown = function(ev){
+          if (ev.key === "Enter") finish(true);
+          if (ev.key === "Escape") finish(false);
+        };
+        ed.onblur = function(){ if (editingId === t.id) finish(true); };
+        li.appendChild(ed);
+        list.appendChild(li);
+        ed.focus(); ed.select();
+        return;
+      }
+
+      var txt = document.createElement("div");
+      txt.className = "text";
+      var sp = document.createElement("span");
+      sp.textContent = t.text;
+      txt.appendChild(sp);
+      txt.ondblclick = function(){ editingId = t.id; render(); };
+      li.appendChild(txt);
+
+      var ebtn = document.createElement("button");
+      ebtn.className = "icon"; ebtn.textContent = "Edit";
+      ebtn.setAttribute("aria-label", "Edit \u201C" + t.text + "\u201D");
+      ebtn.onclick = function(){ editingId = t.id; render(); };
+      li.appendChild(ebtn);
+
+      var dbtn = document.createElement("button");
+      dbtn.className = "icon del"; dbtn.textContent = "Delete";
+      dbtn.setAttribute("aria-label", "Delete \u201C" + t.text + "\u201D");
+      dbtn.onclick = function(){
+        tasks = tasks.filter(function(x){ return x.id !== t.id; });
+        save(); render();
+      };
+      li.appendChild(dbtn);
+
+      list.appendChild(li);
+    });
+  }
+
+  $("addBtn").onclick = add;
+  input.onkeydown = function(e){ if (e.key === "Enter") add(); };
+  document.querySelectorAll(".filters button").forEach(function(b){
+    b.onclick = function(){ filter = b.dataset.f; render(); };
+  });
+  $("clear").onclick = function(){
+    tasks = tasks.filter(function(t){ return !t.done; });
+    save(); render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
